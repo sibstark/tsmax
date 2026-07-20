@@ -36,7 +36,7 @@ describe("telemetry", () => {
     expect(planner.history).toEqual([]);
   });
 
-  test("payload builder creates PyMax-compatible event shapes", () => {
+  test("payload builder creates the expected event shapes", () => {
     const builder = new TelemetryPayloadBuilder(new ControlledRandom([0, 0, 0, 0]));
     const login = builder.login(9n, 7);
     const nav = builder.navigation({

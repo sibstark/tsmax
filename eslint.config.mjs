@@ -4,7 +4,7 @@ import tseslint from "typescript-eslint";
 
 export default tseslint.config(
   {
-    ignores: ["dist/**", "coverage/**", "PyMax/**", "node_modules/**", "eslint.config.mjs"],
+    ignores: ["dist/**", "coverage/**", "P*Max/**", "node_modules/**", "eslint.config.mjs"],
   },
   eslint.configs.recommended,
   ...tseslint.configs.strictTypeChecked,

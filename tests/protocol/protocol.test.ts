@@ -44,7 +44,7 @@ describe("protocols", () => {
     expect(decoded.payload?.id).toBe(116739188629507992n);
   });
 
-  test("framer uses the PyMax header layout", () => {
+  test("framer uses the expected header layout", () => {
     const framer = new TcpPacketFramer();
     const packet = framer.pack({
       ver: 10,

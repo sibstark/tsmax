@@ -16,7 +16,7 @@ afterEach(() => {
     rmSync(directory, { recursive: true, force: true });
 });
 
-describe("PyMax-compatible SQLite store", () => {
+describe("SQLite session store", () => {
   test("saves, loads, updates, and deletes a session", async () => {
     const directory = mkdtempSync(join(tmpdir(), "tsmax-session-"));
     directories.push(directory);
@@ -38,7 +38,7 @@ describe("PyMax-compatible SQLite store", () => {
     await store.close();
   });
 
-  test("migrates the original minimal PyMax schema", async () => {
+  test("migrates the legacy minimal schema", async () => {
     const directory = mkdtempSync(join(tmpdir(), "tsmax-session-"));
     directories.push(directory);
     const path = join(directory, "legacy.db");

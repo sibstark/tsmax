@@ -11,5 +11,5 @@ coverage/
 cache/
 .env
 .env.*
-/PyMax/
+/P*Max/
 .data/

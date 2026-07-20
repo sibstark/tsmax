@@ -233,7 +233,7 @@ class FakeConnection implements ConnectionContract {
 }
 
 describe("App runtime", () => {
-  test("authenticates, persists a PyMax session, handles attach events, and closes", async () => {
+  test("authenticates, persists a session, handles attach events, and closes", async () => {
     const store = new MemoryStore();
     const connection = new FakeConnection();
     const flow: AuthFlow = { authenticate: async () => ({ token: "fresh" }) };

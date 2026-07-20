@@ -33,17 +33,17 @@ client.onStart((app) => {
 
   const name = me.names[0];
   const displayName =
-    (name?.name ?? [name?.firstName, name?.lastName].filter(Boolean).join(" ")) || "Без имени";
+    (name?.name ?? [name?.firstName, name?.lastName].filter(Boolean).join(" ")) || "Unnamed user";
   channels.clear();
   nonChannels.clear();
   const subscriptions = app.chats
     .filter((chat) => chat.type === "CHANNEL" && chat.status === "ACTIVE")
-    .sort((left, right) => (left.title ?? "").localeCompare(right.title ?? "", "ru"));
+    .sort((left, right) => (left.title ?? "").localeCompare(right.title ?? ""));
   for (const chat of app.chats) {
     if (chat.type === "CHANNEL" && chat.status === "ACTIVE") {
       channels.set(chat.id, {
         id: chat.id,
-        title: chat.title ?? "Без названия",
+        title: chat.title ?? "Untitled channel",
         link: chat.link,
       });
     } else {
@@ -52,16 +52,16 @@ client.onStart((app) => {
   }
 
   console.log("\n[MAX real test]");
-  console.log(`Пользователь: ${displayName}`);
-  console.log(`ID пользователя: ${me.id}`);
-  console.log(`Подписки на каналы: ${subscriptions.length}`);
+  console.log(`User: ${displayName}`);
+  console.log(`User ID: ${me.id}`);
+  console.log(`Channel subscriptions: ${subscriptions.length}`);
 
   for (const channel of subscriptions) {
     const link = channel.link ? ` | ${channel.link}` : "";
-    console.log(`- ${channel.title ?? "Без названия"} | id=${channel.id}${link}`);
+    console.log(`- ${channel.title ?? "Untitled channel"} | id=${channel.id}${link}`);
   }
 
-  console.log("\nОжидание новых постов во всех каналах. Для остановки нажмите Ctrl+C.");
+  console.log("\nWaiting for new posts in all channels. Press Ctrl+C to stop.");
 });
 
 client.onChatUpdate((chat) => {
@@ -69,7 +69,7 @@ client.onChatUpdate((chat) => {
     nonChannels.delete(chat.id);
     channels.set(chat.id, {
       id: chat.id,
-      title: chat.title ?? "Без названия",
+      title: chat.title ?? "Untitled channel",
       link: chat.link,
     });
   } else {
@@ -92,30 +92,30 @@ client.onMessage(async (message, app) => {
       }
       channel = {
         id: chat.id,
-        title: chat.title ?? "Без названия",
+        title: chat.title ?? "Untitled channel",
         link: chat.link,
       };
       channels.set(chat.id, channel);
     } catch (error) {
-      console.error(`[MAX real test] Не удалось определить канал ${chatId}:`, error);
+      console.error(`[MAX real test] Failed to identify channel ${chatId}:`, error);
       return;
     }
   }
 
   const attachmentTypes = message.attaches.map((attachment) => attachment.type);
   const content =
-    message.text || (attachmentTypes.length > 0 ? "[пост без текста]" : "[пустой пост]");
+    message.text || (attachmentTypes.length > 0 ? "[post without text]" : "[empty post]");
 
-  console.log("\n[Новый пост]");
-  console.log(`Пост: ${message.id}`);
-  console.log(`Канал: ${channel.title} (id=${channel.id})`);
-  console.log(`Содержание: ${content}`);
-  if (attachmentTypes.length > 0) console.log(`Вложения: ${attachmentTypes.join(", ")}`);
+  console.log("\n[New post]");
+  console.log(`Post: ${message.id}`);
+  console.log(`Channel: ${channel.title} (id=${channel.id})`);
+  console.log(`Content: ${content}`);
+  if (attachmentTypes.length > 0) console.log(`Attachments: ${attachmentTypes.join(", ")}`);
 });
 
 client.onDisconnect((error, reconnect, delay) => {
-  console.error(`[MAX real test] Соединение потеряно: ${error.message}`);
-  if (reconnect) console.log(`[MAX real test] Переподключение через ${delay}с`);
+  console.error(`[MAX real test] Connection lost: ${error.message}`);
+  if (reconnect) console.log(`[MAX real test] Reconnecting in ${delay}s`);
 });
 
 const stop = () => void client.stop();

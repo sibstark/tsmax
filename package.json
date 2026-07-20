@@ -1,6 +1,6 @@
 {
-  "name": "tsmax",
-  "version": "0.1.0",
+  "name": "@bruch/max-client",
+  "version": "0.1.1",
   "description": "Unofficial Bun/TypeScript client for the Max messenger internal API",
   "type": "module",
   "license": "MIT",
@@ -49,8 +49,7 @@
     "dist",
     "src",
     "README.md",
-    "LICENSE",
-    "UPSTREAM.md"
+    "LICENSE"
   ],
   "scripts": {
     "build": "bun run clean && bun build src/index.ts src/auth/index.ts src/files/index.ts src/protocol/index.ts src/session/index.ts src/telemetry/index.ts src/types/index.ts --outdir dist --target bun --format esm --packages external --sourcemap=external && tsc -p tsconfig.build.json",
