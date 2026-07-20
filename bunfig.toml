@@ -1,0 +1,10 @@
+[test]
+coverage = false
+coverageSkipTestFiles = true
+coverageThreshold = { lines = 0.90, functions = 0.90, statements = 0.90 }
+coverageReporter = ["text", "lcov"]
+coveragePathIgnorePatterns = ["dist/**", "tests/**", "src/index.ts", "src/**/index.ts"]
+
+[install]
+linker = "hoisted"
+minimumReleaseAge = 259200

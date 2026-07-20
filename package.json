@@ -1,0 +1,94 @@
+{
+  "name": "tsmax",
+  "version": "0.1.0",
+  "description": "Unofficial Bun/TypeScript client for the Max messenger internal API",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "bun": ">=1.3.0"
+  },
+  "packageManager": "bun@1.3.0",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "bun": "./src/index.ts",
+      "default": "./dist/index.js"
+    },
+    "./auth": {
+      "types": "./dist/auth/index.d.ts",
+      "bun": "./src/auth/index.ts",
+      "default": "./dist/auth/index.js"
+    },
+    "./files": {
+      "types": "./dist/files/index.d.ts",
+      "bun": "./src/files/index.ts",
+      "default": "./dist/files/index.js"
+    },
+    "./protocol": {
+      "types": "./dist/protocol/index.d.ts",
+      "bun": "./src/protocol/index.ts",
+      "default": "./dist/protocol/index.js"
+    },
+    "./session": {
+      "types": "./dist/session/index.d.ts",
+      "bun": "./src/session/index.ts",
+      "default": "./dist/session/index.js"
+    },
+    "./telemetry": {
+      "types": "./dist/telemetry/index.d.ts",
+      "bun": "./src/telemetry/index.ts",
+      "default": "./dist/telemetry/index.js"
+    },
+    "./types": {
+      "types": "./dist/types/index.d.ts",
+      "bun": "./src/types/index.ts",
+      "default": "./dist/types/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "src",
+    "README.md",
+    "LICENSE",
+    "UPSTREAM.md"
+  ],
+  "scripts": {
+    "build": "bun run clean && bun build src/index.ts src/auth/index.ts src/files/index.ts src/protocol/index.ts src/session/index.ts src/telemetry/index.ts src/types/index.ts --outdir dist --target bun --format esm --packages external --sourcemap=external && tsc -p tsconfig.build.json",
+    "clean": "rm -rf dist",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "bun test --coverage",
+    "test:unit": "bun test",
+    "pack:check": "bun pm pack --dry-run",
+    "check": "bun run lint && bun run format:check && bun run typecheck && bun run test && bun run build && bun run pack:check"
+  },
+  "dependencies": {
+    "@msgpack/msgpack": "^3.1.3",
+    "lossless-json": "^4.3.0",
+    "qrcode": "^1.5.4"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/bun": "^1.3.14",
+    "@types/qrcode": "^1.5.6",
+    "eslint": "^10.7.0",
+    "eslint-config-prettier": "^10.1.8",
+    "prettier": "^3.9.5",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.64.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "keywords": [
+    "max",
+    "messenger",
+    "api",
+    "bun",
+    "typescript",
+    "websocket",
+    "tcp"
+  ]
+}
