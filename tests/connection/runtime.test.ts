@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import type { Socket } from "bun";
 
 import { App, type ConnectionContract } from "../../src/app.ts";
 import type { AuthFlow } from "../../src/auth/index.ts";
@@ -20,7 +21,7 @@ import {
   type Protocol,
 } from "../../src/protocol/index.ts";
 import { defaultSyncState, type SessionInfo, type SessionStore } from "../../src/session/index.ts";
-import { AsyncQueue, type Transport } from "../../src/transport/index.ts";
+import { AsyncQueue, TcpTransport, type Transport } from "../../src/transport/index.ts";
 
 const inbound = (
   opcode: number,
@@ -30,6 +31,41 @@ const inbound = (
 ): InboundFrame => ({ opcode, cmd, seq: seq ?? 1, payload, raw: payload });
 
 describe("connection primitives", () => {
+  test("TCP waits for Bun's open callback and configures TLS SNI", async () => {
+    const captured: Bun.TCPSocketConnectOptions<undefined>[] = [];
+    const written: number[] = [];
+    let flushes = 0;
+    let attempts = 0;
+    const socket = {
+      readyState: 1,
+      write: (_data: Uint8Array, offset = 0, length?: number) => {
+        attempts += 1;
+        if (attempts === 1) return 0;
+        const count = Math.min(length ?? 0, 2);
+        written.push(offset, count);
+        return count;
+      },
+      flush: () => {
+        flushes += 1;
+      },
+      end: () => 0,
+    } as unknown as Socket<undefined>;
+    const connector = async (
+      options: Bun.TCPSocketConnectOptions<undefined>,
+    ): Promise<Socket<undefined>> => {
+      captured.push(options);
+      setTimeout(() => void options.socket.open?.(socket), 0);
+      return socket;
+    };
+    const transport = new TcpTransport("api.oneme.ru", 443, true, null, connector);
+    await transport.connect();
+    expect(captured[0]?.tls).toEqual({ serverName: "api.oneme.ru" });
+    await transport.send(Uint8Array.from([1, 2, 3]));
+    expect(written).toEqual([0, 2, 2, 1]);
+    expect(flushes).toBe(1);
+    await transport.close();
+  });
+
   test("pending requests resolve, timeout, discard, and cancel", async () => {
     const pending = new PendingRequests();
     const first = pending.create(1);

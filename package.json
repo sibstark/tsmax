@@ -61,6 +61,7 @@
     "format:check": "prettier --check .",
     "test": "bun test --coverage",
     "test:unit": "bun test",
+    "test:real": "bun run scripts/real-test.ts",
     "pack:check": "bun pm pack --dry-run",
     "check": "bun run lint && bun run format:check && bun run typecheck && bun run test && bun run build && bun run pack:check"
   },

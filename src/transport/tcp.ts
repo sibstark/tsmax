@@ -3,6 +3,12 @@ import type { Socket } from "bun";
 import { ConnectionError } from "../errors.ts";
 import { AsyncQueue, type Transport } from "./base.ts";
 
+export type TcpConnector = (
+  options: Bun.TCPSocketConnectOptions<undefined>,
+) => Promise<Socket<undefined>>;
+
+const defaultConnector: TcpConnector = async (options) => await Bun.connect(options);
+
 export class TcpTransport implements Transport<Uint8Array> {
   private socket: Socket<undefined> | null = null;
   private readonly chunks = new AsyncQueue<Uint8Array>();
@@ -13,6 +19,7 @@ export class TcpTransport implements Transport<Uint8Array> {
     readonly port: number,
     readonly useTls = true,
     readonly proxy: string | null = null,
+    private readonly connector: TcpConnector = defaultConnector,
   ) {}
 
   get connected(): boolean {
@@ -23,12 +30,54 @@ export class TcpTransport implements Transport<Uint8Array> {
     if (this.socket) return;
     this.chunks.reset();
     const endpoint = this.proxy ? new URL(this.proxy) : null;
-    this.socket = await Bun.connect({
-      hostname: endpoint?.hostname ?? this.host,
-      port: endpoint ? Number(endpoint.port || defaultProxyPort(endpoint.protocol)) : this.port,
-      tls: endpoint?.protocol === "https:" || (!endpoint && this.useTls),
-      socket: this.handlers(),
+    let resolveOpen: () => void = () => undefined;
+    let rejectOpen: (error: Error) => void = () => undefined;
+    let opened = false;
+    const open = new Promise<void>((resolve, reject) => {
+      resolveOpen = resolve;
+      rejectOpen = reject;
     });
+    const handlers = this.handlers();
+    try {
+      this.socket = await this.connector({
+        hostname: endpoint?.hostname ?? this.host,
+        port: endpoint ? Number(endpoint.port || defaultProxyPort(endpoint.protocol)) : this.port,
+        tls:
+          endpoint?.protocol === "https:"
+            ? { serverName: endpoint.hostname }
+            : !endpoint && this.useTls
+              ? { serverName: this.host }
+              : false,
+        socket: {
+          ...handlers,
+          open: () => {
+            opened = true;
+            resolveOpen();
+          },
+          close: (socket, error) => {
+            void handlers.close?.(socket, error);
+            if (!opened)
+              rejectOpen(error ?? new ConnectionError("Connection closed while opening"));
+          },
+          error: (socket, error) => {
+            void handlers.error?.(socket, error);
+            if (!opened) rejectOpen(error);
+          },
+          connectError: (socket, error) => {
+            void handlers.connectError?.(socket, error);
+            if (!opened) rejectOpen(error);
+          },
+          timeout: (socket) => {
+            void handlers.timeout?.(socket);
+            if (!opened) rejectOpen(new ConnectionError("Connection timed out while opening"));
+          },
+        },
+      });
+      await open;
+    } catch (error) {
+      this.socket = null;
+      throw error;
+    }
     if (endpoint) {
       await this.openTunnel(endpoint);
       if (this.useTls) await this.upgradeTls();
@@ -44,8 +93,7 @@ export class TcpTransport implements Transport<Uint8Array> {
 
   async send(data: Uint8Array): Promise<void> {
     if (!this.socket || !this.connected) throw new ConnectionError("Transport is not connected");
-    this.socket.write(data);
-    await this.socket.flush();
+    await this.sendRaw(data);
   }
 
   async recv(length?: number): Promise<Uint8Array> {
@@ -192,9 +240,19 @@ export class TcpTransport implements Transport<Uint8Array> {
   }
 
   private async sendRaw(data: Uint8Array): Promise<void> {
-    if (!this.socket) throw new ConnectionError("Proxy socket is not connected");
-    this.socket.write(data);
-    await this.socket.flush();
+    const socket = this.socket;
+    if (!socket || socket.readyState <= 0) throw new ConnectionError("Socket is not connected");
+    let offset = 0;
+    while (offset < data.byteLength) {
+      const written = socket.write(data, offset, data.byteLength - offset);
+      if (written < 0) throw new ConnectionError("Socket closed while writing");
+      if (written === 0) {
+        await Bun.sleep(0);
+        continue;
+      }
+      offset += written;
+    }
+    socket.flush();
   }
 
   private async readUntil(delimiter: Uint8Array): Promise<Uint8Array> {
