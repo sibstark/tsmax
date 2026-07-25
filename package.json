@@ -1,6 +1,6 @@
 {
   "name": "@bruch/max-client",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Unofficial Bun/TypeScript client for the Max messenger internal API",
   "type": "module",
   "license": "MIT",

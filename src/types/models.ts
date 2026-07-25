@@ -143,7 +143,15 @@ export class Message {
   }
 
   static fromPayload(value: unknown): Message {
-    return new Message(asRecord(value, "message"));
+    const payload = asRecord(value, "message");
+    const nested = optionalRecord(payload.message);
+    if (!nested) return new Message(payload);
+
+    const normalized = { ...nested };
+    for (const field of ["chatId", "prevMessageId", "ttl", "unread", "mark"] as const) {
+      if (payload[field] !== undefined) normalized[field] = payload[field];
+    }
+    return new Message(normalized);
   }
 
   bind(actions: MessageActions): this {

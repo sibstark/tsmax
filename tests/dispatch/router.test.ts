@@ -28,6 +28,57 @@ describe("dispatcher", () => {
     expect(calls).toEqual(["raw", "client:hello"]);
   });
 
+  test("routes nested channel messages and removals with the outer chat ID", async () => {
+    const router = new Router<object>();
+    const dispatcher = new Dispatcher(router);
+    dispatcher.bindClient({});
+    const calls: string[] = [];
+    router.onMessage((message) => {
+      calls.push(`message:${message.chatId}:${message.text}`);
+    });
+    router.onMessageDelete((event) => {
+      calls.push(`delete:${event.chatId}:${event.messageIds.join(",")}:${event.ttl}`);
+    });
+
+    await dispatcher.dispatch({
+      opcode: Opcode.NOTIF_MESSAGE,
+      cmd: Command.REQUEST,
+      seq: null,
+      payload: {
+        chatId: 116980257519122462n,
+        message: {
+          id: 116980257519122463n,
+          text: "Channel post",
+          time: 1,
+          type: "CHANNEL",
+        },
+      },
+      raw: null,
+    });
+    await dispatcher.dispatch({
+      opcode: Opcode.NOTIF_MESSAGE,
+      cmd: Command.REQUEST,
+      seq: null,
+      payload: {
+        chatId: 116980257519122462n,
+        ttl: true,
+        message: {
+          id: 116980257519122464n,
+          text: "",
+          time: 2,
+          type: "CHANNEL",
+          status: "REMOVED",
+        },
+      },
+      raw: null,
+    });
+
+    expect(calls).toEqual([
+      "message:116980257519122462:Channel post",
+      "delete:116980257519122462:116980257519122464:true",
+    ]);
+  });
+
   test("start, errors, disconnect and unsubscribe", async () => {
     const router = new Router<object>();
     const child = new Router<object>();

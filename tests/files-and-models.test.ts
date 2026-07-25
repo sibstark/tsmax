@@ -69,6 +69,41 @@ describe("files, formatting and domain models", () => {
     expect(calls).toHaveLength(1);
   });
 
+  test("message event envelopes preserve outer context", () => {
+    const message = Message.fromPayload({
+      chatId: "116980257519122462",
+      prevMessageId: "116980257519122461",
+      ttl: true,
+      unread: 2,
+      mark: 3,
+      message: {
+        id: "116980257519122463",
+        chatId: 1,
+        text: "Channel post",
+        time: 1,
+        type: "CHANNEL",
+      },
+    });
+    expect(message.chatId).toBe(116980257519122462n);
+    expect(message.previousMessageId).toBe(116980257519122461n);
+    expect(message.ttl).toBe(true);
+    expect(message.unread).toBe(2);
+    expect(message.mark).toBe(3);
+    expect(message.raw.chatId).toBe("116980257519122462");
+
+    expect(
+      Message.fromPayload({
+        message: {
+          id: 2,
+          chatId: 10,
+          text: "Nested",
+          time: 1,
+          type: "MESSAGE",
+        },
+      }).chatId,
+    ).toBe(10n);
+  });
+
   test("user accepts bot field variants", () => {
     const user = User.fromPayload({ id: 5, names: [], gender: 1, webApp: "https://example.com" });
     expect(user.gender).toBe(1);

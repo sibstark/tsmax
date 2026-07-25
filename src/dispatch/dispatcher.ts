@@ -120,8 +120,7 @@ function resolveEvent(
 ): { type: keyof EventMap; event: EventMap[keyof EventMap] } | null {
   const payload = frame.payload as Record<string, unknown>;
   if (frame.opcode === Opcode.NOTIF_MESSAGE || frame.opcode === Opcode.MSG_EDIT) {
-    const messagePayload = payload.message ?? payload;
-    const message = Message.fromPayload(messagePayload);
+    const message = Message.fromPayload(payload);
     if (message.status === "REMOVED")
       return { type: EventType.MESSAGE_DELETE, event: deleteFromMessage(message, payload) };
     return {

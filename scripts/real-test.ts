@@ -17,7 +17,7 @@ const client = new Client({
   sessionName: Bun.env.MAX_SESSION_NAME ?? "real-test.db",
   extraConfig: {
     proxy: Bun.env.MAX_PROXY ?? null,
-    reconnect: true,
+    reconnect: false,
     reconnectDelay: 2,
     telemetry: false,
     logLevel: "INFO",
