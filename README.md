@@ -81,6 +81,22 @@ client.onDisconnect((error, reconnect) => console.error(error.message, { reconne
 User, chat, and message identifiers are represented as `bigint`. Use the `n` suffix for literals and
 convert identifiers to strings before JSON serialization.
 
+Forwarded and replied-to messages are available through `message.link`. The link exposes its
+`type`, source chat metadata, linked `messageId`, the nested `message` when MAX includes it, and the
+original payload in `raw`. Nested messages inherit the source `chatId`, so their bound helper methods
+use the correct chat context.
+
+```ts
+client.onMessage((message) => {
+  if (message.link?.type === "FORWARD") {
+    console.log(message.link.message?.text);
+  }
+});
+```
+
+Malformed or excessively deep linked payloads do not invalidate the outer message; in that case the
+nested `message` is `null`.
+
 ## Attachments
 
 ```ts

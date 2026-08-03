@@ -33,6 +33,24 @@ export interface ReadState {
   mark: number;
 }
 
+export interface MessageLink {
+  readonly type: string;
+  readonly messageId: MaxId | null;
+  readonly chatId: MaxId | null;
+  readonly chatName: string | null;
+  readonly chatLink: string | null;
+  readonly chatIconUrl: string | null;
+  readonly chatAccessType: string | null;
+  readonly message: Message | null;
+  readonly raw: Readonly<Record<string, unknown>>;
+}
+
+interface MessageParseContext {
+  readonly seen: WeakSet<object>;
+}
+
+const MAX_LINK_DEPTH = 8;
+
 export interface MessageActions {
   sendMessage(options: SendMessageOptions): Promise<Message | null>;
   forwardMessage(options: ForwardMessageOptions): Promise<Message | null>;
@@ -114,10 +132,15 @@ export class Message {
   readonly unread: number | null;
   readonly mark: number | null;
   readonly elements: Record<string, unknown>[];
+  readonly link: MessageLink | null;
   readonly raw: Readonly<Record<string, unknown>>;
   private actions: MessageActions | null = null;
 
-  private constructor(payload: Record<string, unknown>) {
+  private constructor(
+    payload: Record<string, unknown>,
+    context: MessageParseContext,
+    depth: number,
+  ) {
     this.id = toMaxId(payload.id, "message.id");
     this.chatId = optionalMaxId(payload.chatId, "message.chatId");
     this.sender = optionalMaxId(payload.sender, "message.sender");
@@ -139,23 +162,89 @@ export class Message {
       payload.unread === null || payload.unread === undefined ? null : asNumber(payload.unread);
     this.mark = payload.mark === null || payload.mark === undefined ? null : asNumber(payload.mark);
     this.elements = asArray(payload.elements).map((item) => asRecord(item, "element"));
+    this.link = Message.parseLink(payload.link, context, depth);
     this.raw = Object.freeze({ ...payload });
   }
 
   static fromPayload(value: unknown): Message {
+    return Message.fromPayloadWithContext(value, { seen: new WeakSet() }, 0, null);
+  }
+
+  private static fromPayloadWithContext(
+    value: unknown,
+    context: MessageParseContext,
+    depth: number,
+    inheritedChatId: MaxId | null,
+  ): Message {
     const payload = asRecord(value, "message");
+    if (context.seen.has(payload)) throw new TypeError("message link contains a cycle");
+    context.seen.add(payload);
+
     const nested = optionalRecord(payload.message);
-    if (!nested) return new Message(payload);
+    if (!nested) {
+      const normalized =
+        inheritedChatId !== null && payload.chatId === undefined
+          ? { ...payload, chatId: inheritedChatId }
+          : payload;
+      return new Message(normalized, context, depth);
+    }
+
+    if (context.seen.has(nested)) throw new TypeError("message envelope contains a cycle");
+    context.seen.add(nested);
 
     const normalized = { ...nested };
     for (const field of ["chatId", "prevMessageId", "ttl", "unread", "mark"] as const) {
       if (payload[field] !== undefined) normalized[field] = payload[field];
     }
-    return new Message(normalized);
+    if (inheritedChatId !== null && normalized.chatId === undefined) {
+      normalized.chatId = inheritedChatId;
+    }
+    return new Message(normalized, context, depth);
+  }
+
+  private static parseLink(
+    value: unknown,
+    context: MessageParseContext,
+    depth: number,
+  ): MessageLink | null {
+    const payload = optionalRecord(value);
+    if (!payload) return null;
+
+    const chatId = Message.safeOptionalMaxId(payload.chatId, "message.link.chatId");
+    let message: Message | null = null;
+    const nested = optionalRecord(payload.message);
+    if (nested && depth < MAX_LINK_DEPTH) {
+      try {
+        message = Message.fromPayloadWithContext(nested, context, depth + 1, chatId);
+      } catch {
+        message = null;
+      }
+    }
+
+    return Object.freeze({
+      type: asString(payload.type, "UNKNOWN"),
+      messageId: Message.safeOptionalMaxId(payload.messageId, "message.link.messageId"),
+      chatId,
+      chatName: typeof payload.chatName === "string" ? payload.chatName : null,
+      chatLink: typeof payload.chatLink === "string" ? payload.chatLink : null,
+      chatIconUrl: typeof payload.chatIconUrl === "string" ? payload.chatIconUrl : null,
+      chatAccessType: typeof payload.chatAccessType === "string" ? payload.chatAccessType : null,
+      message,
+      raw: Object.freeze({ ...payload }),
+    });
+  }
+
+  private static safeOptionalMaxId(value: unknown, field: string): MaxId | null {
+    try {
+      return optionalMaxId(value, field);
+    } catch {
+      return null;
+    }
   }
 
   bind(actions: MessageActions): this {
     this.actions = actions;
+    this.link?.message?.bind(actions);
     return this;
   }
 

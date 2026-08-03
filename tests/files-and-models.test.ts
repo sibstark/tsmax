@@ -2,7 +2,14 @@ import { describe, expect, test } from "bun:test";
 
 import { File, Photo } from "../src/files/index.ts";
 import { formatMarkdown } from "../src/formatting/index.ts";
-import { Chat, Message, User, parseReactionInfo, parseReadState } from "../src/types/index.ts";
+import {
+  Chat,
+  Message,
+  User,
+  parseReactionInfo,
+  parseReadState,
+  type ForwardMessageOptions,
+} from "../src/types/index.ts";
 
 describe("files, formatting and domain models", () => {
   test("raw files expose size and chunks", async () => {
@@ -102,6 +109,92 @@ describe("files, formatting and domain models", () => {
         },
       }).chatId,
     ).toBe(10n);
+  });
+
+  test("forward links expose their source message and inherit source chat context", async () => {
+    const message = Message.fromPayload({
+      id: "117026657427147737",
+      chatId: "-68062315746578",
+      text: "",
+      time: 1,
+      type: "CHANNEL",
+      attaches: [],
+      link: {
+        type: "FORWARD",
+        chatId: "-71736066582604",
+        chatName: "Доктор 24",
+        chatLink: "https://max.ru/doctor24",
+        chatIconUrl: "https://example.com/icon.jpg",
+        chatAccessType: "PUBLIC",
+        messageId: "117026657427140000",
+        message: {
+          id: "117026657427140000",
+          text: "Forwarded text",
+          time: 1,
+          type: "CHANNEL",
+          attaches: [{ _type: "PHOTO", photoId: "photo-1" }],
+        },
+      },
+    });
+
+    expect(message.link?.type).toBe("FORWARD");
+    expect(message.link?.chatId).toBe(-71736066582604n);
+    expect(message.link?.chatName).toBe("Доктор 24");
+    expect(message.link?.chatLink).toBe("https://max.ru/doctor24");
+    expect(message.link?.chatIconUrl).toBe("https://example.com/icon.jpg");
+    expect(message.link?.chatAccessType).toBe("PUBLIC");
+    expect(message.link?.messageId).toBe(117026657427140000n);
+    expect(message.link?.message?.chatId).toBe(-71736066582604n);
+    expect(message.link?.message?.text).toBe("Forwarded text");
+    expect(message.link?.message?.attaches[0]?.type).toBe("PHOTO");
+    expect(message.link?.raw.chatName).toBe("Доктор 24");
+
+    const forwards: unknown[] = [];
+    message.bind({
+      forwardMessage: async (options: ForwardMessageOptions) => {
+        forwards.push(options);
+        return null;
+      },
+    } as never);
+    await message.link?.message?.forward(20n, false);
+    expect(forwards).toEqual([
+      {
+        chatId: 20n,
+        messageId: 117026657427140000n,
+        sourceChatId: -71736066582604n,
+        notify: false,
+      },
+    ]);
+  });
+
+  test("malformed and cyclic forward links do not break their parent message", () => {
+    const malformed = Message.fromPayload({
+      id: 1,
+      chatId: 10,
+      text: "outer",
+      time: 1,
+      type: "CHANNEL",
+      link: {
+        type: "FORWARD",
+        chatId: "not-an-id",
+        message: { id: "not-an-id" },
+      },
+    });
+    expect(malformed.text).toBe("outer");
+    expect(malformed.link?.chatId).toBeNull();
+    expect(malformed.link?.message).toBeNull();
+    expect(malformed.link?.raw.chatId).toBe("not-an-id");
+
+    const cyclic: Record<string, unknown> = {
+      id: 2,
+      chatId: 10,
+      text: "cycle",
+      time: 1,
+      type: "CHANNEL",
+    };
+    cyclic.link = { type: "FORWARD", chatId: 10, message: cyclic };
+    const parsed = Message.fromPayload(cyclic);
+    expect(parsed.link?.message).toBeNull();
   });
 
   test("user accepts bot field variants", () => {
